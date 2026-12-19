@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { promisify } = require('node:util');
 const config = require('./config');
+const binaries = require('./binaries');
 
 const execFileAsync = promisify(execFile);
 
@@ -87,7 +88,8 @@ function isDirectAudioUrl(rawUrl) {
 }
 
 async function reencodeMp3(inputPath, outputPath, bitrate = '96k') {
-  await execFileAsync('ffmpeg', [
+  const ffmpegBin = binaries.getFfmpegPath();
+  await execFileAsync(ffmpegBin, [
     '-y',
     '-i', inputPath,
     '-vn',
@@ -100,7 +102,8 @@ async function reencodeMp3(inputPath, outputPath, bitrate = '96k') {
 
 async function getAudioDurationSec(filePath) {
   try {
-    const { stdout } = await execFileAsync('ffprobe', [
+    const ffprobeBin = binaries.getFfprobePath();
+    const { stdout } = await execFileAsync(ffprobeBin, [
       '-v', 'error',
       '-show_entries', 'format=duration',
       '-of', 'default=noprint_wrappers=1:nokey=1',
@@ -155,7 +158,8 @@ async function downloadDirectAudio(rawUrl, jobDir, suggestedTitle) {
 }
 
 async function probeWithYtDlp(rawUrl) {
-  const { stdout } = await execFileAsync('yt-dlp', [
+  const ytDlpBin = await binaries.ensureYtDlp();
+  const { stdout } = await execFileAsync(ytDlpBin, [
     '--dump-single-json',
     '--no-playlist',
     '--no-warnings',
@@ -165,6 +169,8 @@ async function probeWithYtDlp(rawUrl) {
 }
 
 async function downloadWithYtDlp(rawUrl, jobDir) {
+  const ytDlpBin = await binaries.ensureYtDlp();
+  const ffmpegBin = binaries.getFfmpegPath();
   const info = await probeWithYtDlp(rawUrl);
   const durationSec = Math.round(info.duration || 0);
   if (durationSec > config.MAX_AUDIO_DURATION_SEC) {
@@ -172,7 +178,7 @@ async function downloadWithYtDlp(rawUrl, jobDir) {
   }
 
   const outTemplate = path.join(jobDir, 'track.%(ext)s');
-  await execFileAsync('yt-dlp', [
+  const ytArgs = [
     '-x',
     '--audio-format', 'mp3',
     '--audio-quality', '192K',
@@ -180,8 +186,13 @@ async function downloadWithYtDlp(rawUrl, jobDir) {
     '--no-playlist',
     '--no-warnings',
     '-o', outTemplate,
-    rawUrl,
-  ], { timeout: 180_000, maxBuffer: 10 * 1024 * 1024 });
+  ];
+  if (ffmpegBin && ffmpegBin !== 'ffmpeg') {
+    ytArgs.push('--ffmpeg-location', path.dirname(ffmpegBin));
+  }
+  ytArgs.push(rawUrl);
+
+  await execFileAsync(ytDlpBin, ytArgs, { timeout: 180_000, maxBuffer: 10 * 1024 * 1024 });
 
   const mp3Path = path.join(jobDir, 'track.mp3');
   if (!fs.existsSync(mp3Path)) {
