@@ -5,6 +5,7 @@ const config = require('./config');
 
 fs.mkdirSync(config.DATA_DIR, { recursive: true });
 fs.mkdirSync(config.TEMP_DIR, { recursive: true });
+fs.mkdirSync(config.TRUCKS_DIR, { recursive: true });
 
 const dbPath = path.join(config.DATA_DIR, 'botmusic.db');
 const db = new DatabaseSync(dbPath);
@@ -45,7 +46,62 @@ db.exec(`
     mixer_json TEXT DEFAULT '{"volume":0.5,"playbackSpeed":1,"lowGain":0,"midGain":0,"highGain":0,"reverbEnabled":false}',
     updated_at TEXT DEFAULT (datetime('now'))
   );
+
+  CREATE TABLE IF NOT EXISTS truck_models (
+    id TEXT PRIMARY KEY,
+    name TEXT NOT NULL,
+    description TEXT DEFAULT '',
+    model_file TEXT DEFAULT '',
+    cab_color TEXT DEFAULT '#ef4444',
+    neon_color TEXT DEFAULT '#38bdf8',
+    bar_color TEXT DEFAULT '#facc15',
+    is_starter INTEGER DEFAULT 0,
+    enabled INTEGER DEFAULT 1,
+    created_at TEXT DEFAULT (datetime('now'))
+  );
 `);
+
+// Seed default truck models if table is empty
+const truckCount = db.prepare('SELECT COUNT(*) AS cnt FROM truck_models').get().cnt;
+if (truckCount === 0) {
+  const seedTruck = db.prepare(`
+    INSERT INTO truck_models (id, name, description, model_file, cab_color, neon_color, bar_color, is_starter, enabled)
+    VALUES (@id, @name, @description, @model_file, @cab_color, @neon_color, @bar_color, @is_starter, @enabled)
+  `);
+  seedTruck.run({
+    id: 'starter_truck',
+    name: 'รถแห่เริ่มต้น (Starter)',
+    description: 'รถแห่มาตรฐานสำหรับผู้เล่นทุกคน',
+    model_file: 'starter_truck',
+    cab_color: '#ef4444',
+    neon_color: '#38bdf8',
+    bar_color: '#facc15',
+    is_starter: 1,
+    enabled: 1,
+  });
+  seedTruck.run({
+    id: 'neon_festival_truck',
+    name: 'รถแห่นีออนเฟสติวัล',
+    description: 'รถแห่ไฟนีออนม่วง-ชมพู สายปาร์ตี้',
+    model_file: 'neon_festival_truck',
+    cab_color: '#9333ea',
+    neon_color: '#ec4899',
+    bar_color: '#22d3ee',
+    is_starter: 0,
+    enabled: 1,
+  });
+  seedTruck.run({
+    id: 'vip_gold_truck',
+    name: 'รถแห่ทองคำ VIP',
+    description: 'รถแห่สีทองพรีเมียม',
+    model_file: 'vip_gold_truck',
+    cab_color: '#eab308',
+    neon_color: '#fde047',
+    bar_color: '#ffffff',
+    is_starter: 0,
+    enabled: 1,
+  });
+}
 
 // Ensure local_file_path column exists on existing databases
 const columns = db.prepare('PRAGMA table_info(songs)').all().map((c) => c.name);
@@ -90,6 +146,7 @@ const stmts = {
     WHERE id = ?
   `),
   getPlayerProfile: db.prepare('SELECT * FROM player_profiles WHERE roblox_user_id = ? LIMIT 1'),
+  listPlayerProfiles: db.prepare('SELECT * FROM player_profiles ORDER BY updated_at DESC'),
   upsertPlayerProfile: db.prepare(`
     INSERT INTO player_profiles (roblox_user_id, username, owned_models, equipped_model, mixer_json, updated_at)
     VALUES (@roblox_user_id, @username, @owned_models, @equipped_model, @mixer_json, datetime('now'))
@@ -100,6 +157,23 @@ const stmts = {
       mixer_json = excluded.mixer_json,
       updated_at = datetime('now')
   `),
+  listAllTrucks: db.prepare('SELECT * FROM truck_models ORDER BY is_starter DESC, created_at ASC'),
+  listEnabledTrucks: db.prepare('SELECT * FROM truck_models WHERE enabled = 1 ORDER BY is_starter DESC, created_at ASC'),
+  getTruckById: db.prepare('SELECT * FROM truck_models WHERE id = ? LIMIT 1'),
+  upsertTruck: db.prepare(`
+    INSERT INTO truck_models (id, name, description, model_file, cab_color, neon_color, bar_color, is_starter, enabled)
+    VALUES (@id, @name, @description, @model_file, @cab_color, @neon_color, @bar_color, @is_starter, @enabled)
+    ON CONFLICT(id) DO UPDATE SET
+      name = excluded.name,
+      description = excluded.description,
+      model_file = excluded.model_file,
+      cab_color = excluded.cab_color,
+      neon_color = excluded.neon_color,
+      bar_color = excluded.bar_color,
+      is_starter = excluded.is_starter,
+      enabled = excluded.enabled
+  `),
+  deleteTruckById: db.prepare('DELETE FROM truck_models WHERE id = ?'),
 };
 
 function findDuplicate({ canonicalUrl, sourceId, audioHash }) {
@@ -251,6 +325,79 @@ function savePlayerProfile(robloxUserId, { username, ownedModels, equippedModel,
   return getOrCreatePlayerProfile(robloxUserId, username);
 }
 
+function listPlayerProfiles() {
+  return stmts.listPlayerProfiles.all().map((row) => {
+    let ownedModels = ['starter_truck'];
+    try {
+      const parsed = JSON.parse(row.owned_models || '["starter_truck"]');
+      if (Array.isArray(parsed) && parsed.length > 0) ownedModels = parsed;
+    } catch {}
+    return {
+      robloxUserId: row.roblox_user_id,
+      username: row.username,
+      ownedModels,
+      equippedModel: row.equipped_model,
+      updatedAt: row.updated_at,
+    };
+  });
+}
+
+function normalizeTruckRow(row) {
+  if (!row) return null;
+  return {
+    id: row.id,
+    name: row.name,
+    description: row.description || '',
+    modelFile: row.model_file || row.id,
+    cabColor: row.cab_color || '#ef4444',
+    neonColor: row.neon_color || '#38bdf8',
+    barColor: row.bar_color || '#facc15',
+    isStarter: Boolean(row.is_starter),
+    enabled: Boolean(row.enabled),
+    createdAt: row.created_at,
+  };
+}
+
+function listTruckModels({ includeDisabled = false } = {}) {
+  const rows = includeDisabled ? stmts.listAllTrucks.all() : stmts.listEnabledTrucks.all();
+  return rows.map(normalizeTruckRow);
+}
+
+function getTruckModel(id) {
+  return normalizeTruckRow(stmts.getTruckById.get(String(id)));
+}
+
+function upsertTruckModel(data) {
+  const cleanId = String(data.id || '')
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, '_')
+    .slice(0, 50);
+  if (!cleanId) throw new Error('Invalid truck model ID');
+
+  const existing = stmts.getTruckById.get(cleanId);
+  stmts.upsertTruck.run({
+    id: cleanId,
+    name: String(data.name || existing?.name || cleanId).trim().slice(0, 60),
+    description: String(data.description ?? existing?.description ?? '').trim().slice(0, 200),
+    model_file: String(data.modelFile ?? data.model_file ?? existing?.model_file ?? cleanId).trim().slice(0, 100),
+    cab_color: String(data.cabColor ?? data.cab_color ?? existing?.cab_color ?? '#ef4444').trim(),
+    neon_color: String(data.neonColor ?? data.neon_color ?? existing?.neon_color ?? '#38bdf8').trim(),
+    bar_color: String(data.barColor ?? data.bar_color ?? existing?.bar_color ?? '#facc15').trim(),
+    is_starter: (data.isStarter ?? data.is_starter ?? existing?.is_starter) ? 1 : 0,
+    enabled: (data.enabled ?? existing?.enabled ?? 1) ? 1 : 0,
+  });
+
+  return getTruckModel(cleanId);
+}
+
+function deleteTruckModel(id) {
+  if (String(id) === 'starter_truck') {
+    throw new Error('ไม่สามารถลบโมเดลเริ่มต้น (starter_truck) ได้');
+  }
+  return stmts.deleteTruckById.run(String(id));
+}
+
 module.exports = {
   db,
   findDuplicate,
@@ -263,4 +410,9 @@ module.exports = {
   updateSongDetails,
   getOrCreatePlayerProfile,
   savePlayerProfile,
+  listPlayerProfiles,
+  listTruckModels,
+  getTruckModel,
+  upsertTruckModel,
+  deleteTruckModel,
 };

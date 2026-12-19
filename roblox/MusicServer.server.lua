@@ -8,7 +8,7 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 -- TODO: Replace with your public server URL (e.g. https://your-domain.com or ngrok/tunnel URL)
-local API_URL = "http://localhost:3000/api/roblox/songs"
+local API_URL = "https://kangban.grandzero.space/api/roblox/songs"
 local WEBHOOK_SECRET = "" -- Must match ROBLOX_WEBHOOK_SECRET in .env if set
 local REFRESH_INTERVAL_SEC = 30
 

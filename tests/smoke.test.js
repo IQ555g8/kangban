@@ -99,6 +99,22 @@ test('web server responds on /api/health, /api/roblox/songs, player profiles, an
     const savedJson = await saveProf.json();
     assert.equal(savedJson.profile.mixer.volume, 1.25);
     assert.equal(savedJson.profile.mixer.reverbEnabled, true);
+
+    // Truck catalog endpoint for Roblox & public web
+    const trucksRes = await fetch(`http://127.0.0.1:${port}/api/roblox/trucks`);
+    assert.equal(trucksRes.status, 200);
+    const trucksJson = await trucksRes.json();
+    assert.equal(trucksJson.ok, true);
+    assert.ok(Array.isArray(trucksJson.trucks));
+    assert.ok(trucksJson.trucks.some((t) => t.id === 'starter_truck'));
+
+    // Admin truck creation must require Discord login + role
+    const unauthTruck = await fetch(`http://127.0.0.1:${port}/api/trucks`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ id: 'test_truck', name: 'Test' }),
+    });
+    assert.equal(unauthTruck.status, 401);
   } finally {
     await new Promise((resolve) => server.close(resolve));
   }

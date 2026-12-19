@@ -1,3 +1,4 @@
+const fs = require('node:fs');
 const path = require('node:path');
 const express = require('express');
 const cors = require('cors');
@@ -22,7 +23,7 @@ function createServer() {
   const app = express();
   app.set('trust proxy', 1);
   app.use(cors());
-  app.use(express.json());
+  app.use(express.json({ limit: '25mb' }));
   app.use(auth.attachSession);
   app.use(express.static(path.join(config.ROOT_DIR, 'public')));
 
@@ -227,6 +228,134 @@ function createServer() {
       mixer,
     });
     res.json({ ok: true, profile });
+  });
+
+  // Helper to list model files in D:\botmusic\trucks
+  function listTruckFilesOnDisk() {
+    fs.mkdirSync(config.TRUCKS_DIR, { recursive: true });
+    return fs.readdirSync(config.TRUCKS_DIR)
+      .filter((f) => /\.(rbxm|rbxmx)$/i.test(f))
+      .map((f) => {
+        const stat = fs.statSync(path.join(config.TRUCKS_DIR, f));
+        return {
+          fileName: f,
+          modelKey: f.replace(/\.(rbxm|rbxmx)$/i, ''),
+          sizeBytes: stat.size,
+          updatedAt: stat.mtime.toISOString(),
+        };
+      });
+  }
+
+  function hexToRgbArray(hex) {
+    const clean = String(hex || '#ef4444').replace(/^#/, '');
+    if (!/^[0-9a-fA-F]{6}$/.test(clean)) return [239, 68, 68];
+    return [
+      Number.parseInt(clean.slice(0, 2), 16),
+      Number.parseInt(clean.slice(2, 4), 16),
+      Number.parseInt(clean.slice(4, 6), 16),
+    ];
+  }
+
+  // Roblox Truck Catalog API (for Roblox HttpService)
+  app.get('/api/roblox/trucks', checkRobloxSecret, (_req, res) => {
+    const trucks = db.listTruckModels({ includeDisabled: false }).map((t) => ({
+      ...t,
+      cabRgb: hexToRgbArray(t.cabColor),
+      neonRgb: hexToRgbArray(t.neonColor),
+      barRgb: hexToRgbArray(t.barColor),
+    }));
+    res.json({
+      ok: true,
+      count: trucks.length,
+      trucks,
+      files: listTruckFilesOnDisk(),
+    });
+  });
+
+  // Admin Truck Management APIs (requires Discord login + role 1583776509565599815)
+  app.get('/api/trucks', (_req, res) => {
+    res.json({
+      ok: true,
+      trucks: db.listTruckModels({ includeDisabled: true }),
+      files: listTruckFilesOnDisk(),
+    });
+  });
+
+  app.post('/api/trucks', auth.requireAdmin, (req, res) => {
+    try {
+      const truck = db.upsertTruckModel(req.body || {});
+      res.json({ ok: true, truck });
+    } catch (err) {
+      res.status(400).json({ ok: false, error: err.message });
+    }
+  });
+
+  app.patch('/api/trucks/:id', auth.requireAdmin, (req, res) => {
+    try {
+      const existing = db.getTruckModel(req.params.id);
+      if (!existing) {
+        return res.status(404).json({ ok: false, error: 'Truck model not found' });
+      }
+      const truck = db.upsertTruckModel({ ...req.body, id: req.params.id });
+      return res.json({ ok: true, truck });
+    } catch (err) {
+      return res.status(400).json({ ok: false, error: err.message });
+    }
+  });
+
+  app.delete('/api/trucks/:id', auth.requireAdmin, (req, res) => {
+    try {
+      db.deleteTruckModel(req.params.id);
+      return res.json({ ok: true });
+    } catch (err) {
+      return res.status(400).json({ ok: false, error: err.message });
+    }
+  });
+
+  app.post('/api/trucks/upload-file', auth.requireAdmin, (req, res) => {
+    const { fileName, base64Data } = req.body || {};
+    if (!fileName || !base64Data) {
+      return res.status(400).json({ ok: false, error: 'Missing fileName or base64Data' });
+    }
+    const safeName = path.basename(String(fileName)).replace(/[^a-zA-Z0-9._-]/g, '_');
+    if (!/\.(rbxm|rbxmx)$/i.test(safeName)) {
+      return res.status(400).json({ ok: false, error: 'รองรับเฉพาะไฟล์ .rbxm หรือ .rbxmx เท่านั้น' });
+    }
+    fs.mkdirSync(config.TRUCKS_DIR, { recursive: true });
+    const dest = path.join(config.TRUCKS_DIR, safeName);
+    fs.writeFileSync(dest, Buffer.from(String(base64Data), 'base64'));
+    return res.json({
+      ok: true,
+      fileName: safeName,
+      modelKey: safeName.replace(/\.(rbxm|rbxmx)$/i, ''),
+    });
+  });
+
+  // Admin Player Truck Ownership Management
+  app.get('/api/players', auth.requireAdmin, (_req, res) => {
+    res.json({ ok: true, players: db.listPlayerProfiles() });
+  });
+
+  app.post('/api/players/:userId/trucks', auth.requireAdmin, (req, res) => {
+    const { modelId, action } = req.body || {};
+    const cleanModelId = String(modelId || '').trim();
+    if (!cleanModelId) {
+      return res.status(400).json({ ok: false, error: 'Missing modelId' });
+    }
+    const current = db.getOrCreatePlayerProfile(req.params.userId);
+    let owned = [...current.ownedModels];
+    if (action === 'revoke') {
+      if (cleanModelId === 'starter_truck') {
+        return res.status(400).json({ ok: false, error: 'ไม่สามารถถอดรถเริ่มต้น (starter_truck) ได้' });
+      }
+      owned = owned.filter((m) => m !== cleanModelId);
+    } else {
+      if (!owned.includes(cleanModelId)) {
+        owned.push(cleanModelId);
+      }
+    }
+    const updated = db.savePlayerProfile(req.params.userId, { ownedModels: owned });
+    return res.json({ ok: true, profile: updated });
   });
 
   return app;

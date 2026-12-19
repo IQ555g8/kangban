@@ -15,6 +15,7 @@ module.exports = {
   DATA_DIR: path.join(ROOT_DIR, 'data'),
   TEMP_DIR: path.join(ROOT_DIR, 'temp'),
   MUSIC_DIR: path.join(ROOT_DIR, 'music'),
+  TRUCKS_DIR: path.join(ROOT_DIR, 'trucks'),
 
   DISCORD_TOKEN: (process.env.DISCORD_TOKEN || '').trim(),
   DISCORD_CLIENT_ID: (process.env.DISCORD_CLIENT_ID || '').trim(),

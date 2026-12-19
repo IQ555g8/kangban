@@ -238,6 +238,46 @@
       gap: 10px;
       margin-top: 16px;
     }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 18px;
+      flex-wrap: wrap;
+    }
+    .tab-btn {
+      background: var(--panel);
+      color: var(--muted);
+      border: 1px solid var(--border);
+      padding: 9px 16px;
+      border-radius: 10px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    .tab-btn.active {
+      background: var(--accent);
+      color: #06131f;
+      border-color: var(--accent);
+    }
+    .color-dot {
+      display: inline-block;
+      width: 16px;
+      height: 16px;
+      border-radius: 4px;
+      border: 1px solid rgba(255,255,255,0.25);
+      vertical-align: middle;
+      margin-right: 4px;
+    }
+    .file-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--panel-2);
+      border: 1px solid var(--border);
+      padding: 6px 10px;
+      border-radius: 8px;
+      font-size: 0.84rem;
+      margin: 4px 6px 4px 0;
+    }
   </style>
 </head>
 <body>
@@ -269,29 +309,97 @@
       </div>
     </div>
 
-    <div class="toolbar">
-      <input type="text" id="searchInput" placeholder="ค้นหาชื่อเพลง, ศิลปิน, หรือ Roblox Asset ID..." oninput="loadSongs()" />
-      <button class="secondary" id="retrySharesBtn" style="display:none;" onclick="retryShares()">🔄 แชร์สิทธิ์ซ้ำ (ที่ล้มเหลว)</button>
-      <button class="secondary" onclick="loadSongs()">↻ รีเฟรชรายการ</button>
+    <div class="tabs">
+      <button class="tab-btn active" id="tabBtnSongs" onclick="switchTab('songs')">🎵 คลังเพลง</button>
+      <button class="tab-btn" id="tabBtnTrucks" onclick="switchTab('trucks')">🚚 จัดการรถแห่</button>
+      <button class="tab-btn" id="tabBtnPlayers" onclick="switchTab('players')" style="display:none;">👥 จัดการรถผู้เล่น (Admin)</button>
     </div>
 
-    <div class="table-wrap">
-      <table>
-        <thead>
-          <tr>
-            <th>#</th>
-            <th>ชื่อเพลง</th>
-            <th>ความยาว</th>
-            <th>Roblox Asset ID</th>
-            <th>สิทธิ์ (@oaR5Lv0)</th>
-            <th>ผู้อัปโหลด</th>
-            <th id="adminColHeader">จัดการ</th>
-          </tr>
-        </thead>
-        <tbody id="songRows">
-          <tr><td colspan="7" class="empty">กำลังโหลดข้อมูล...</td></tr>
-        </tbody>
-      </table>
+    <div id="tabSongs">
+      <div class="toolbar">
+        <input type="text" id="searchInput" placeholder="ค้นหาชื่อเพลง, ศิลปิน, หรือ Roblox Asset ID..." oninput="loadSongs()" />
+        <button class="secondary" id="retrySharesBtn" style="display:none;" onclick="retryShares()">🔄 แชร์สิทธิ์ซ้ำ (ที่ล้มเหลว)</button>
+        <button class="secondary" onclick="loadSongs()">↻ รีเฟรชรายการ</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>#</th>
+              <th>ชื่อเพลง</th>
+              <th>ความยาว</th>
+              <th>Roblox Asset ID</th>
+              <th>สิทธิ์ (@oaR5Lv0)</th>
+              <th>ผู้อัปโหลด</th>
+              <th id="adminColHeader">จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="songRows">
+            <tr><td colspan="7" class="empty">กำลังโหลดข้อมูล...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="tabTrucks" style="display:none;">
+      <div class="card" style="margin-bottom:16px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div>
+            <strong>📁 ไฟล์โมเดลรถในโฟลเดอร์ <code>D:\botmusic\trucks\</code></strong>
+            <div style="color:var(--muted);font-size:0.82rem;margin-top:2px;">รองรับไฟล์ <code>.rbxm</code> / <code>.rbxmx</code> (และชื่อโมเดลใน <code>ReplicatedStorage.TruckModels</code>)</div>
+          </div>
+          <div id="truckFileUploadBox" style="display:none;gap:8px;align-items:center;">
+            <input type="file" id="truckFileInput" accept=".rbxm,.rbxmx" style="font-size:0.82rem;color:var(--muted);" />
+            <button onclick="uploadTruckFile()">⬆ อัปโหลดไฟล์รถ</button>
+          </div>
+        </div>
+        <div id="truckFilesList" style="margin-top:10px;color:var(--muted);font-size:0.88rem;">กำลังตรวจสอบไฟล์...</div>
+      </div>
+
+      <div class="toolbar">
+        <button id="addTruckBtn" style="display:none;" onclick="openTruckModal()">➕ เพิ่มรถแห่ใหม่</button>
+        <button class="secondary" onclick="loadTrucks()">↻ รีเฟรชรายการรถ</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>ID</th>
+              <th>ชื่อรถแห่</th>
+              <th>ไฟล์ / ชื่อโมเดล</th>
+              <th>สี (หัว / นีออน / บาร์)</th>
+              <th>สถานะ</th>
+              <th>จัดการ</th>
+            </tr>
+          </thead>
+          <tbody id="truckRows">
+            <tr><td colspan="6" class="empty">กำลังโหลดข้อมูลรถแห่...</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="tabPlayers" style="display:none;">
+      <div class="toolbar">
+        <button class="secondary" onclick="loadPlayers()">↻ รีเฟรชรายชื่อผู้เล่น</button>
+      </div>
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Roblox User ID</th>
+              <th>ชื่อผู้เล่น</th>
+              <th>รถที่เลือกใช้อยู่</th>
+              <th>รถที่มีในตัว (คลิกเพื่อเพิ่ม/ถอด)</th>
+            </tr>
+          </thead>
+          <tbody id="playerRows">
+            <tr><td colspan="4" class="empty">กำลังโหลดข้อมูลผู้เล่น...</td></tr>
+          </tbody>
+        </table>
+      </div>
     </div>
   </div>
 
@@ -319,9 +427,58 @@
     </div>
   </div>
 
+  <!-- Truck Add/Edit Modal (Admin Only) -->
+  <div class="modal-backdrop" id="truckModal">
+    <div class="modal">
+      <h2 id="truckModalTitle">🚚 เพิ่ม / แก้ไขรถแห่</h2>
+      <input type="hidden" id="truckEditMode" value="create" />
+      <div class="field">
+        <label>Model ID (ภาษาอังกฤษ ไม่มีเว้นวรรค เช่น neon_truck)</label>
+        <input type="text" id="truckIdInput" placeholder="my_custom_truck" />
+      </div>
+      <div class="field">
+        <label>ชื่อรถแห่</label>
+        <input type="text" id="truckNameInput" placeholder="รถแห่ซิ่งสายย่อ" />
+      </div>
+      <div class="field">
+        <label>คำอธิบาย</label>
+        <input type="text" id="truckDescInput" placeholder="รายละเอียดรถแห่" />
+      </div>
+      <div class="field">
+        <label>ชื่อไฟล์โมเดล / ชื่อใน ReplicatedStorage.TruckModels</label>
+        <input type="text" id="truckFileInputName" placeholder="เช่น my_custom_truck" />
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px;margin-bottom:12px;">
+        <div class="field" style="margin:0;">
+          <label>สีหัวรถ</label>
+          <input type="color" id="truckCabColor" value="#ef4444" style="height:36px;padding:2px;" />
+        </div>
+        <div class="field" style="margin:0;">
+          <label>สีไฟนีออน</label>
+          <input type="color" id="truckNeonColor" value="#38bdf8" style="height:36px;padding:2px;" />
+        </div>
+        <div class="field" style="margin:0;">
+          <label>สีไฟบาร์บน</label>
+          <input type="color" id="truckBarColor" value="#facc15" style="height:36px;padding:2px;" />
+        </div>
+      </div>
+      <div style="display:flex;gap:16px;margin-bottom:8px;font-size:0.9rem;">
+        <label><input type="checkbox" id="truckIsStarter" /> แจกเป็นรถเริ่มต้นทุกคน</label>
+        <label><input type="checkbox" id="truckEnabled" checked /> เปิดใช้งานในแมพ</label>
+      </div>
+      <div class="modal-actions">
+        <button class="secondary" onclick="closeTruckModal()">ยกเลิก</button>
+        <button onclick="saveTruck()">💾 บันทึกรถแห่</button>
+      </div>
+    </div>
+  </div>
+
   <script>
     let authState = { authenticated: false, isAdmin: false, requiredRoleId: '1583776509565599815' };
+    let isAdminUser = false;
     let cachedSongs = [];
+    let cachedTrucks = [];
+    let cachedTruckFiles = [];
 
     function formatDuration(sec) {
       const s = Number(sec) || 0;
@@ -347,8 +504,12 @@
         const res = await fetch('/api/auth/me');
         const data = await res.json();
         authState = data;
+        isAdminUser = Boolean(data.isAdmin);
         const box = document.getElementById('authBox');
         const retryBtn = document.getElementById('retrySharesBtn');
+        document.getElementById('tabBtnPlayers').style.display = isAdminUser ? 'inline-block' : 'none';
+        document.getElementById('addTruckBtn').style.display = isAdminUser ? 'inline-block' : 'none';
+        document.getElementById('truckFileUploadBox').style.display = isAdminUser ? 'flex' : 'none';
 
         if (!data.authenticated) {
           box.innerHTML = `<a class="btn discord" href="/auth/discord">🔐 เข้าสู่ระบบด้วย Discord (Admin)</a>`;
@@ -492,9 +653,209 @@
       loadSongs();
     }
 
+    function switchTab(tab) {
+      document.getElementById('tabSongs').style.display = tab === 'songs' ? 'block' : 'none';
+      document.getElementById('tabTrucks').style.display = tab === 'trucks' ? 'block' : 'none';
+      document.getElementById('tabPlayers').style.display = tab === 'players' ? 'block' : 'none';
+      document.getElementById('tabBtnSongs').classList.toggle('active', tab === 'songs');
+      document.getElementById('tabBtnTrucks').classList.toggle('active', tab === 'trucks');
+      document.getElementById('tabBtnPlayers').classList.toggle('active', tab === 'players');
+      if (tab === 'trucks') loadTrucks();
+      if (tab === 'players' && isAdminUser) loadPlayers();
+    }
+
+    async function loadTrucks() {
+      const res = await fetch('/api/trucks');
+      const data = await res.json();
+      cachedTrucks = data.trucks || [];
+      cachedTruckFiles = data.files || [];
+
+      const filesEl = document.getElementById('truckFilesList');
+      if (cachedTruckFiles.length === 0) {
+        filesEl.innerHTML = 'ยังไม่มีไฟล์ <code>.rbxm</code> / <code>.rbxmx</code> ในโฟลเดอร์ <code>trucks/</code> (ใช้โมเดลพื้นฐานจากระบบได้อัตโนมัติ)';
+      } else {
+        filesEl.innerHTML = cachedTruckFiles.map((f) => {
+          const kb = (f.sizeBytes / 1024).toFixed(1);
+          return `<span class="file-chip">📦 <strong>${escapeHtml(f.fileName)}</strong> <span style="color:var(--muted);">(${kb} KB)</span></span>`;
+        }).join('');
+      }
+
+      const tbody = document.getElementById('truckRows');
+      if (cachedTrucks.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="6" class="empty">ยังไม่มีข้อมูลรถแห่</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = cachedTrucks.map((t) => {
+        const badges = [
+          t.isStarter ? '<span class="badge shared">Starter</span>' : '',
+          t.enabled ? '<span class="badge admin">เปิดใช้งาน</span>' : '<span class="badge failed">ปิดใช้งาน</span>',
+        ].filter(Boolean).join(' ');
+
+        const actions = isAdminUser
+          ? `<button class="secondary" style="padding:5px 9px;font-size:0.78rem;margin-right:4px;" onclick="openTruckModal('${escapeHtml(t.id)}')">✏️ แก้ไข</button>`
+            + (t.id !== 'starter_truck'
+              ? `<button class="danger" onclick="deleteTruck('${escapeHtml(t.id)}')">ลบ</button>`
+              : '')
+          : '<span style="color:var(--muted);font-size:0.8rem;">เฉพาะ Admin</span>';
+
+        return `
+          <tr>
+            <td><code>${escapeHtml(t.id)}</code></td>
+            <td>
+              <strong>${escapeHtml(t.name)}</strong>
+              ${t.description ? `<div style="color:var(--muted);font-size:0.82rem;">${escapeHtml(t.description)}</div>` : ''}
+            </td>
+            <td><code>${escapeHtml(t.modelFile || t.id)}</code></td>
+            <td>
+              <span class="color-dot" style="background:${escapeHtml(t.cabColor)}" title="หัวรถ"></span>
+              <span class="color-dot" style="background:${escapeHtml(t.neonColor)}" title="นีออน"></span>
+              <span class="color-dot" style="background:${escapeHtml(t.barColor)}" title="บาร์บน"></span>
+            </td>
+            <td>${badges}</td>
+            <td>${actions}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openTruckModal(truckId) {
+      const existing = truckId ? cachedTrucks.find((t) => t.id === truckId) : null;
+      document.getElementById('truckEditMode').value = existing ? 'edit' : 'create';
+      document.getElementById('truckModalTitle').textContent = existing ? '✏️ แก้ไขรถแห่' : '➕ เพิ่มรถแห่ใหม่';
+      const idInput = document.getElementById('truckIdInput');
+      idInput.value = existing ? existing.id : '';
+      idInput.disabled = Boolean(existing);
+      document.getElementById('truckNameInput').value = existing ? existing.name : '';
+      document.getElementById('truckDescInput').value = existing ? existing.description : '';
+      document.getElementById('truckFileInputName').value = existing ? existing.modelFile : '';
+      document.getElementById('truckCabColor').value = existing ? existing.cabColor : '#ef4444';
+      document.getElementById('truckNeonColor').value = existing ? existing.neonColor : '#38bdf8';
+      document.getElementById('truckBarColor').value = existing ? existing.barColor : '#facc15';
+      document.getElementById('truckIsStarter').checked = existing ? existing.isStarter : false;
+      document.getElementById('truckEnabled').checked = existing ? existing.enabled : true;
+      document.getElementById('truckModal').classList.add('open');
+    }
+
+    function closeTruckModal() {
+      document.getElementById('truckModal').classList.remove('open');
+    }
+
+    async function saveTruck() {
+      const mode = document.getElementById('truckEditMode').value;
+      const id = document.getElementById('truckIdInput').value.trim();
+      const payload = {
+        id,
+        name: document.getElementById('truckNameInput').value.trim(),
+        description: document.getElementById('truckDescInput').value.trim(),
+        modelFile: document.getElementById('truckFileInputName').value.trim(),
+        cabColor: document.getElementById('truckCabColor').value,
+        neonColor: document.getElementById('truckNeonColor').value,
+        barColor: document.getElementById('truckBarColor').value,
+        isStarter: document.getElementById('truckIsStarter').checked,
+        enabled: document.getElementById('truckEnabled').checked,
+      };
+      const url = mode === 'edit' ? `/api/trucks/${encodeURIComponent(id)}` : '/api/trucks';
+      const method = mode === 'edit' ? 'PATCH' : 'POST';
+      const res = await fetch(url, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(payload),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        alert(data.error || 'บันทึกรถแห่ไม่สำเร็จ');
+        return;
+      }
+      closeTruckModal();
+      loadTrucks();
+    }
+
+    async function deleteTruck(id) {
+      if (!confirm(`ต้องการลบรถแห่ "${id}" หรือไม่?`)) return;
+      const res = await fetch(`/api/trucks/${encodeURIComponent(id)}`, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        alert(data.error || 'ลบไม่สำเร็จ');
+        return;
+      }
+      loadTrucks();
+    }
+
+    async function uploadTruckFile() {
+      const input = document.getElementById('truckFileInput');
+      const file = input.files && input.files[0];
+      if (!file) {
+        alert('กรุณาเลือกไฟล์ .rbxm หรือ .rbxmx ก่อน');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = async () => {
+        const base64Data = String(reader.result || '').split(',')[1] || '';
+        const res = await fetch('/api/trucks/upload-file', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ fileName: file.name, base64Data }),
+        });
+        const data = await res.json();
+        if (!res.ok || !data.ok) {
+          alert(data.error || 'อัปโหลดไฟล์รถไม่สำเร็จ');
+          return;
+        }
+        input.value = '';
+        alert(`อัปโหลดไฟล์ ${data.fileName} สำเร็จ!`);
+        loadTrucks();
+      };
+      reader.readAsDataURL(file);
+    }
+
+    async function loadPlayers() {
+      if (!isAdminUser) return;
+      await loadTrucks();
+      const res = await fetch('/api/players');
+      const data = await res.json();
+      const tbody = document.getElementById('playerRows');
+      if (!data.ok || !data.players || data.players.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="4" class="empty">ยังไม่มีประวัติผู้เล่นเข้าแมพ</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = data.players.map((p) => {
+        const buttons = cachedTrucks.map((t) => {
+          const owned = (p.ownedModels || []).includes(t.id);
+          const action = owned ? 'revoke' : 'grant';
+          const cls = owned ? 'badge shared' : 'badge pending';
+          const disabledAttr = (owned && t.id === 'starter_truck') ? 'disabled' : '';
+          return `<button class="secondary" ${disabledAttr} style="padding:4px 8px;font-size:0.78rem;margin:2px;" onclick="togglePlayerTruck('${escapeHtml(p.robloxUserId)}','${escapeHtml(t.id)}','${action}')">${owned ? '✅' : '➕'} ${escapeHtml(t.name)}</button>`;
+        }).join('');
+        return `
+          <tr>
+            <td><code>${escapeHtml(p.robloxUserId)}</code></td>
+            <td><strong>${escapeHtml(p.username || '-')}</strong></td>
+            <td><code>${escapeHtml(p.equippedModel)}</code></td>
+            <td>${buttons}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    async function togglePlayerTruck(userId, modelId, action) {
+      const res = await fetch(`/api/players/${encodeURIComponent(userId)}/trucks`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ modelId, action }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        alert(data.error || 'อัปเดตรถผู้เล่นไม่สำเร็จ');
+        return;
+      }
+      loadPlayers();
+    }
+
     (async () => {
       await Promise.all([loadAuth(), loadConfig()]);
-      await loadSongs();
+      await Promise.all([loadSongs(), loadTrucks()]);
       setInterval(loadSongs, 15000);
     })();
   </script>

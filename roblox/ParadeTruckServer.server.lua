@@ -15,7 +15,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Workspace = game:GetService("Workspace")
 
 -- TODO: Match your server URL & secret from MusicServer.server.lua
-local BASE_API_URL = "http://localhost:3000"
+local BASE_API_URL = "https://kangban.grandzero.space"
 local WEBHOOK_SECRET = ""
 
 local playerStore = nil
@@ -62,6 +62,56 @@ local function getCatalogEntry(modelId)
 	end
 	return TRUCK_CATALOG[1]
 end
+
+local function rgbArrayToColor3(arr, fallback)
+	if type(arr) == "table" and #arr >= 3 then
+		return Color3.fromRGB(tonumber(arr[1]) or 255, tonumber(arr[2]) or 255, tonumber(arr[3]) or 255)
+	end
+	return fallback
+end
+
+local function fetchTruckCatalogFromWeb()
+	local headers = { ["Accept"] = "application/json" }
+	if WEBHOOK_SECRET ~= "" then
+		headers["x-roblox-secret"] = WEBHOOK_SECRET
+	end
+	local ok, res = pcall(function()
+		return HttpService:RequestAsync({
+			Url = BASE_API_URL .. "/api/roblox/trucks",
+			Method = "GET",
+			Headers = headers,
+		})
+	end)
+	if ok and res and res.Success then
+		local okDec, decoded = pcall(function()
+			return HttpService:JSONDecode(res.Body)
+		end)
+		if okDec and type(decoded) == "table" and decoded.ok and type(decoded.trucks) == "table" and #decoded.trucks > 0 then
+			local nextCatalog = {}
+			for _, t in ipairs(decoded.trucks) do
+				table.insert(nextCatalog, {
+					id = tostring(t.id),
+					name = tostring(t.name or t.id),
+					description = tostring(t.description or ""),
+					modelFile = tostring(t.modelFile or t.id),
+					cabColor = rgbArrayToColor3(t.cabRgb, Color3.fromRGB(239, 68, 68)),
+					neonColor = rgbArrayToColor3(t.neonRgb, Color3.fromRGB(56, 189, 248)),
+					barColor = rgbArrayToColor3(t.barRgb, Color3.fromRGB(250, 204, 21)),
+					isStarter = t.isStarter == true,
+				})
+			end
+			TRUCK_CATALOG = nextCatalog
+		end
+	end
+end
+
+task.spawn(function()
+	fetchTruckCatalogFromWeb()
+	while true do
+		task.wait(30)
+		fetchTruckCatalogFromWeb()
+	end
+end)
 
 local remotesFolder = ReplicatedStorage:FindFirstChild("BotMusicRemotes")
 if not remotesFolder then
