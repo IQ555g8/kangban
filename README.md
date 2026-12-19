@@ -38,3 +38,4 @@
    - นำ `roblox/MusicServer.server.lua` ไปวางใน `ServerScriptService` และแก้ `API_URL` ให้ตรงกับ URL ของเว็บเซิร์ฟเวอร์ (เช่น ngrok / cloudflare tunnel / VPS)
    - นำ `roblox/MusicPlayerUI.client.lua` ไปวางใน `StarterPlayer > StarterPlayerScripts`
 "# kangban" 
+"# kangban" 
