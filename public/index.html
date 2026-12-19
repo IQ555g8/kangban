@@ -382,8 +382,14 @@
     </div>
 
     <div id="tabPlayers" style="display:none;">
-      <div class="toolbar">
-        <button class="secondary" onclick="loadPlayers()">↻ รีเฟรชรายชื่อผู้เล่น</button>
+      <div class="card" style="margin-bottom:16px;">
+        <strong>➕ เพิ่ม / ตั้งค่าผู้เล่นด้วย Roblox User ID</strong>
+        <div class="toolbar" style="margin-top:10px;margin-bottom:0;">
+          <input type="text" id="newPlayerUserId" placeholder="Roblox User ID (เช่น 5834151498)" style="max-width:240px;" />
+          <input type="text" id="newPlayerUsername" placeholder="ชื่อผู้เล่น (ไม่บังคับ)" style="max-width:220px;" />
+          <button onclick="addOrLoadPlayer()">➕ เพิ่มผู้เล่น</button>
+          <button class="secondary" onclick="loadPlayers()">↻ รีเฟรชรายชื่อผู้เล่น</button>
+        </div>
       </div>
       <div class="table-wrap">
         <table>
@@ -392,11 +398,12 @@
               <th>Roblox User ID</th>
               <th>ชื่อผู้เล่น</th>
               <th>รถที่เลือกใช้อยู่</th>
-              <th>รถที่มีในตัว (คลิกเพื่อเพิ่ม/ถอด)</th>
+              <th>เลือกว่ารถไหนมีในตัวบ้าง</th>
+              <th>บันทึก</th>
             </tr>
           </thead>
           <tbody id="playerRows">
-            <tr><td colspan="4" class="empty">กำลังโหลดข้อมูลผู้เล่น...</td></tr>
+            <tr><td colspan="5" class="empty">กำลังโหลดข้อมูลผู้เล่น...</td></tr>
           </tbody>
         </table>
       </div>
@@ -676,7 +683,10 @@
       } else {
         filesEl.innerHTML = cachedTruckFiles.map((f) => {
           const kb = (f.sizeBytes / 1024).toFixed(1);
-          return `<span class="file-chip">📦 <strong>${escapeHtml(f.fileName)}</strong> <span style="color:var(--muted);">(${kb} KB)</span></span>`;
+          const createBtn = isAdminUser
+            ? `<button class="secondary" style="padding:2px 7px;font-size:0.75rem;" onclick="openTruckModalFromFile('${escapeHtml(f.modelKey)}')">➕ สร้างรถ</button>`
+            : '';
+          return `<span class="file-chip">📦 <strong>${escapeHtml(f.fileName)}</strong> <span style="color:var(--muted);">(${kb} KB)</span> ${createBtn}</span>`;
         }).join('');
       }
 
@@ -717,6 +727,14 @@
           </tr>
         `;
       }).join('');
+    }
+
+    function openTruckModalFromFile(modelKey) {
+      openTruckModal();
+      const slug = String(modelKey || '').toLowerCase().replace(/[^a-z0-9_-]/g, '_');
+      document.getElementById('truckIdInput').value = slug;
+      document.getElementById('truckNameInput').value = modelKey;
+      document.getElementById('truckFileInputName').value = modelKey;
     }
 
     function openTruckModal(truckId) {
@@ -816,40 +834,81 @@
       const data = await res.json();
       const tbody = document.getElementById('playerRows');
       if (!data.ok || !data.players || data.players.length === 0) {
-        tbody.innerHTML = '<tr><td colspan="4" class="empty">ยังไม่มีประวัติผู้เล่นเข้าแมพ</td></tr>';
+        tbody.innerHTML = '<tr><td colspan="5" class="empty">ยังไม่มีประวัติผู้เล่นเข้าแมพ (สามารถเพิ่มด้วย User ID ด้านบนได้)</td></tr>';
         return;
       }
 
       tbody.innerHTML = data.players.map((p) => {
-        const buttons = cachedTrucks.map((t) => {
-          const owned = (p.ownedModels || []).includes(t.id);
-          const action = owned ? 'revoke' : 'grant';
-          const cls = owned ? 'badge shared' : 'badge pending';
-          const disabledAttr = (owned && t.id === 'starter_truck') ? 'disabled' : '';
-          return `<button class="secondary" ${disabledAttr} style="padding:4px 8px;font-size:0.78rem;margin:2px;" onclick="togglePlayerTruck('${escapeHtml(p.robloxUserId)}','${escapeHtml(t.id)}','${action}')">${owned ? '✅' : '➕'} ${escapeHtml(t.name)}</button>`;
+        const uid = escapeHtml(p.robloxUserId);
+        const ownedSet = new Set(p.ownedModels || ['starter_truck']);
+        const equippedOptions = cachedTrucks.map((t) => {
+          const sel = p.equippedModel === t.id ? 'selected' : '';
+          return `<option value="${escapeHtml(t.id)}" ${sel}>${escapeHtml(t.name)}</option>`;
+        }).join('');
+        const checkboxes = cachedTrucks.map((t) => {
+          const checked = ownedSet.has(t.id) ? 'checked' : '';
+          const disabled = t.id === 'starter_truck' ? 'disabled' : '';
+          return `<label style="display:inline-flex;align-items:center;gap:4px;margin:3px 10px 3px 0;font-size:0.84rem;cursor:pointer;">
+            <input type="checkbox" class="player-owned-${uid}" value="${escapeHtml(t.id)}" ${checked} ${disabled} />
+            ${escapeHtml(t.name)}
+          </label>`;
         }).join('');
         return `
           <tr>
-            <td><code>${escapeHtml(p.robloxUserId)}</code></td>
+            <td><code>${uid}</code></td>
             <td><strong>${escapeHtml(p.username || '-')}</strong></td>
-            <td><code>${escapeHtml(p.equippedModel)}</code></td>
-            <td>${buttons}</td>
+            <td>
+              <select id="player-eq-${uid}" style="padding:6px 8px;border-radius:8px;background:var(--panel-2);color:var(--text);border:1px solid var(--border);">
+                ${equippedOptions}
+              </select>
+            </td>
+            <td>${checkboxes}</td>
+            <td><button onclick="savePlayerSettings('${uid}', '${escapeHtml(p.username || '')}')">💾 บันทึก</button></td>
           </tr>
         `;
       }).join('');
     }
 
-    async function togglePlayerTruck(userId, modelId, action) {
-      const res = await fetch(`/api/players/${encodeURIComponent(userId)}/trucks`, {
+    async function addOrLoadPlayer() {
+      const uid = document.getElementById('newPlayerUserId').value.trim();
+      const uname = document.getElementById('newPlayerUsername').value.trim();
+      if (!uid) {
+        alert('กรุณาใส่ Roblox User ID');
+        return;
+      }
+      const res = await fetch(`/api/players/${encodeURIComponent(uid)}/settings`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ modelId, action }),
+        body: JSON.stringify({ username: uname }),
       });
       const data = await res.json();
       if (!res.ok || !data.ok) {
-        alert(data.error || 'อัปเดตรถผู้เล่นไม่สำเร็จ');
+        alert(data.error || 'เพิ่มผู้เล่นไม่สำเร็จ');
         return;
       }
+      document.getElementById('newPlayerUserId').value = '';
+      document.getElementById('newPlayerUsername').value = '';
+      loadPlayers();
+    }
+
+    async function savePlayerSettings(userId, username) {
+      const ownedModels = [...document.querySelectorAll(`.player-owned-${CSS.escape(userId)}:checked`)]
+        .map((el) => el.value);
+      if (!ownedModels.includes('starter_truck')) {
+        ownedModels.unshift('starter_truck');
+      }
+      const equippedModel = document.getElementById(`player-eq-${userId}`).value;
+      const res = await fetch(`/api/players/${encodeURIComponent(userId)}/settings`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, ownedModels, equippedModel }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        alert(data.error || 'บันทึกการตั้งค่าผู้เล่นไม่สำเร็จ');
+        return;
+      }
+      alert('บันทึกข้อมูลรถของผู้เล่นเรียบร้อยแล้ว!');
       loadPlayers();
     }
 

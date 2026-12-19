@@ -85,19 +85,18 @@ async function ensureYtDlp() {
 function getFfmpegPath() {
   if (cachedFfmpegPath) return cachedFfmpegPath;
 
-  if (canRunBinary('ffmpeg', ['-version'])) {
-    cachedFfmpegPath = 'ffmpeg';
-    return cachedFfmpegPath;
-  }
+  const candidates = [
+    process.env.FFMPEG_PATH,
+    'ffmpeg',
+    '/usr/bin/ffmpeg',
+    '/usr/local/bin/ffmpeg',
+  ].filter(Boolean);
 
-  try {
-    const staticFfmpeg = require('ffmpeg-static');
-    if (staticFfmpeg && fs.existsSync(staticFfmpeg)) {
-      cachedFfmpegPath = staticFfmpeg;
+  for (const candidate of candidates) {
+    if (canRunBinary(candidate, ['-version'])) {
+      cachedFfmpegPath = candidate;
       return cachedFfmpegPath;
     }
-  } catch {
-    // ignore
   }
 
   return 'ffmpeg';
@@ -106,19 +105,18 @@ function getFfmpegPath() {
 function getFfprobePath() {
   if (cachedFfprobePath) return cachedFfprobePath;
 
-  if (canRunBinary('ffprobe', ['-version'])) {
-    cachedFfprobePath = 'ffprobe';
-    return cachedFfprobePath;
-  }
+  const candidates = [
+    process.env.FFPROBE_PATH,
+    'ffprobe',
+    '/usr/bin/ffprobe',
+    '/usr/local/bin/ffprobe',
+  ].filter(Boolean);
 
-  try {
-    const staticFfprobe = require('ffprobe-static');
-    if (staticFfprobe?.path && fs.existsSync(staticFfprobe.path)) {
-      cachedFfprobePath = staticFfprobe.path;
+  for (const candidate of candidates) {
+    if (canRunBinary(candidate, ['-version'])) {
+      cachedFfprobePath = candidate;
       return cachedFfprobePath;
     }
-  } catch {
-    // ignore
   }
 
   return 'ffprobe';

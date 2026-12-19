@@ -324,16 +324,84 @@ function createServer() {
     fs.mkdirSync(config.TRUCKS_DIR, { recursive: true });
     const dest = path.join(config.TRUCKS_DIR, safeName);
     fs.writeFileSync(dest, Buffer.from(String(base64Data), 'base64'));
+    const modelKey = safeName.replace(/\.(rbxm|rbxmx)$/i, '');
+    let truck = null;
+    if (req.body?.autoCreate !== false) {
+      const cleanId = modelKey.toLowerCase().replace(/[^a-z0-9_-]/g, '_').slice(0, 50) || `truck_${Date.now()}`;
+      truck = db.upsertTruckModel({
+        id: cleanId,
+        name: String(req.body?.name || modelKey).trim(),
+        description: String(req.body?.description || `อัปโหลดจากไฟล์ ${safeName}`).trim(),
+        modelFile: modelKey,
+        cabColor: req.body?.cabColor,
+        neonColor: req.body?.neonColor,
+        barColor: req.body?.barColor,
+        isStarter: Boolean(req.body?.isStarter),
+        enabled: true,
+      });
+    }
     return res.json({
       ok: true,
       fileName: safeName,
-      modelKey: safeName.replace(/\.(rbxm|rbxmx)$/i, ''),
+      modelKey,
+      truck,
     });
   });
 
-  // Admin Player Truck Ownership Management
+  app.get('/api/trucks/files/:fileName', (req, res) => {
+    const safeName = path.basename(String(req.params.fileName));
+    const filePath = path.join(config.TRUCKS_DIR, safeName);
+    if (!fs.existsSync(filePath)) {
+      return res.status(404).json({ ok: false, error: 'File not found' });
+    }
+    return res.download(filePath, safeName);
+  });
+
+  // Admin Player Truck Ownership & Settings Management
   app.get('/api/players', auth.requireAdmin, (_req, res) => {
     res.json({ ok: true, players: db.listPlayerProfiles() });
+  });
+
+  app.post('/api/players/:userId/settings', auth.requireAdmin, (req, res) => {
+    const { username, ownedModels, equippedModel } = req.body || {};
+    const profile = db.savePlayerProfile(req.params.userId, {
+      username,
+      ownedModels,
+      equippedModel,
+    });
+    return res.json({ ok: true, profile });
+  });
+
+  // Lookup or create a player profile by Roblox Username or User ID
+  app.post('/api/players/lookup', auth.requireAdmin, async (req, res) => {
+    const raw = String(req.body?.query || '').trim();
+    if (!raw) {
+      return res.status(400).json({ ok: false, error: 'กรุณาใส่ Roblox User ID หรือ Username' });
+    }
+    try {
+      let userId = raw;
+      let username = '';
+      if (!/^\d+$/.test(raw)) {
+        const resolved = await roblox.resolveUserIdByUsername(raw);
+        userId = resolved.userId;
+        username = resolved.username;
+      }
+      const profile = db.getOrCreatePlayerProfile(userId, username);
+      return res.json({ ok: true, profile });
+    } catch (err) {
+      return res.status(404).json({ ok: false, error: err.message });
+    }
+  });
+
+  // Save full player truck settings (ownedModels + equippedModel)
+  app.put('/api/players/:userId/trucks', auth.requireAdmin, (req, res) => {
+    const { ownedModels, equippedModel, username } = req.body || {};
+    const updated = db.savePlayerProfile(req.params.userId, {
+      username,
+      ownedModels: Array.isArray(ownedModels) ? ownedModels : undefined,
+      equippedModel,
+    });
+    return res.json({ ok: true, profile: updated });
   });
 
   app.post('/api/players/:userId/trucks', auth.requireAdmin, (req, res) => {
