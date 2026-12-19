@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>BotMusic — Roblox Audio Library</title>
+  <style>
+    :root {
+      --bg: #0b0f19;
+      --panel: #121826;
+      --panel-2: #1a2234;
+      --border: #253047;
+      --text: #e2e8f0;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --discord: #5865F2;
+      --green: #22c55e;
+      --amber: #f59e0b;
+      --red: #ef4444;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    .container {
+      max-width: 1120px;
+      margin: 0 auto;
+      padding: 28px 20px 60px;
+    }
+    header {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 16px;
+      margin-bottom: 24px;
+    }
+    h1 {
+      margin: 0;
+      font-size: 1.65rem;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+    .subtitle {
+      color: var(--muted);
+      font-size: 0.92rem;
+      margin-top: 4px;
+    }
+    .auth-box {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .user-pill {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      background: var(--panel);
+      border: 1px solid var(--border);
+      padding: 6px 12px;
+      border-radius: 999px;
+      font-size: 0.88rem;
+    }
+    .user-pill img {
+      width: 24px;
+      height: 24px;
+      border-radius: 50%;
+    }
+    .stats {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 14px;
+      margin-bottom: 22px;
+    }
+    .card {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 16px 18px;
+    }
+    .stat-label {
+      color: var(--muted);
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+    }
+    .stat-value {
+      font-size: 1.5rem;
+      font-weight: 700;
+      margin-top: 4px;
+    }
+    .toolbar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-bottom: 18px;
+      align-items: center;
+    }
+    input[type="text"] {
+      flex: 1;
+      min-width: 240px;
+      padding: 10px 14px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--panel);
+      color: var(--text);
+      font-size: 0.95rem;
+      outline: none;
+    }
+    input[type="text"]:focus {
+      border-color: var(--accent);
+    }
+    button, .btn {
+      background: var(--accent);
+      color: #06131f;
+      border: none;
+      border-radius: 10px;
+      padding: 10px 16px;
+      font-weight: 600;
+      cursor: pointer;
+      font-size: 0.9rem;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    button.discord, .btn.discord {
+      background: var(--discord);
+      color: #fff;
+    }
+    button.secondary {
+      background: var(--panel-2);
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    button.edit-btn {
+      background: rgba(56, 189, 248, 0.14);
+      color: #7dd3fc;
+      border: 1px solid rgba(56, 189, 248, 0.35);
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+    button.danger {
+      background: rgba(239, 68, 68, 0.14);
+      color: #fca5a5;
+      border: 1px solid rgba(239, 68, 68, 0.35);
+      padding: 6px 10px;
+      font-size: 0.8rem;
+    }
+    .table-wrap {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow-x: auto;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.92rem;
+    }
+    th, td {
+      padding: 12px 14px;
+      text-align: left;
+      border-bottom: 1px solid var(--border);
+      vertical-align: middle;
+    }
+    th {
+      background: var(--panel-2);
+      color: var(--muted);
+      font-weight: 600;
+      font-size: 0.8rem;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+    }
+    tr:last-child td { border-bottom: none; }
+    .badge {
+      display: inline-block;
+      padding: 3px 9px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      font-weight: 600;
+    }
+    .badge.shared { background: rgba(34, 197, 94, 0.15); color: #86efac; }
+    .badge.failed { background: rgba(239, 68, 68, 0.15); color: #fca5a5; }
+    .badge.pending { background: rgba(245, 158, 11, 0.15); color: #fcd34d; }
+    code {
+      background: var(--panel-2);
+      padding: 3px 7px;
+      border-radius: 6px;
+      font-family: Consolas, monospace;
+      font-size: 0.85rem;
+      color: #7dd3fc;
+    }
+    a { color: var(--accent); text-decoration: none; }
+    a:hover { text-decoration: underline; }
+    .empty {
+      text-align: center;
+      padding: 40px 20px;
+      color: var(--muted);
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.65);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 50;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      width: 100%;
+      max-width: 440px;
+      padding: 20px;
+    }
+    .modal h2 { margin: 0 0 14px; font-size: 1.2rem; }
+    .field { margin-bottom: 12px; }
+    .field label {
+      display: block;
+      font-size: 0.82rem;
+      color: var(--muted);
+      margin-bottom: 4px;
+    }
+    .field input { width: 100%; min-width: 0; }
+    .modal-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 10px;
+      margin-top: 16px;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <header>
+      <div>
+        <h1>🎵 BotMusic — Roblox Audio Library</h1>
+        <div class="subtitle">คลังเพลงที่อัปโหลดจาก Discord <code>/upload_music</code> เชื่อมต่อกับแมพ Roblox</div>
+      </div>
+      <div class="auth-box" id="authBox">
+        <a class="btn discord" href="/auth/discord">🔐 เข้าสู่ระบบด้วย Discord</a>
+      </div>
+    </header>
+
+    <div class="stats">
+      <div class="card">
+        <div class="stat-label">เพลงทั้งหมดในระบบ</div>
+        <div class="stat-value" id="statCount">0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">แชร์สิทธิ์ไปยังบัญชี Roblox</div>
+        <div class="stat-value" id="statShareUser">@oaR5Lv0</div>
+      </div>
+      <div class="card">
+        <div class="stat-label">Roblox API Endpoint</div>
+        <div style="margin-top:6px; word-break:break-all;">
+          <code id="apiEndpoint">/api/roblox/songs</code>
+        </div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <input type="text" id="searchInput" placeholder="ค้นหาชื่อเพลง, ศิลปิน, หรือ Roblox Asset ID..." oninput="loadSongs()" />
+      <button class="secondary" id="retrySharesBtn" style="display:none;" onclick="retryShares()">🔄 แชร์สิทธิ์ซ้ำ (ที่ล้มเหลว)</button>
+      <button class="secondary" onclick="loadSongs()">↻ รีเฟรชรายการ</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th>ชื่อเพลง</th>
+            <th>ความยาว</th>
+            <th>Roblox Asset ID</th>
+            <th>สิทธิ์ (@oaR5Lv0)</th>
+            <th>ผู้อัปโหลด</th>
+            <th id="adminColHeader">จัดการ</th>
+          </tr>
+        </thead>
+        <tbody id="songRows">
+          <tr><td colspan="7" class="empty">กำลังโหลดข้อมูล...</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- Edit Song Modal (Admin Only) -->
+  <div class="modal-backdrop" id="editModal">
+    <div class="modal">
+      <h2>✏️ แก้ไขข้อมูลเพลง</h2>
+      <input type="hidden" id="editSongId" />
+      <div class="field">
+        <label>ชื่อเพลง</label>
+        <input type="text" id="editTitle" />
+      </div>
+      <div class="field">
+        <label>ศิลปิน / ช่อง</label>
+        <input type="text" id="editArtist" />
+      </div>
+      <div class="field">
+        <label>Roblox Asset ID</label>
+        <input type="text" id="editAssetId" />
+      </div>
+      <div class="modal-actions">
+        <button class="secondary" onclick="closeEditModal()">ยกเลิก</button>
+        <button onclick="saveSongEdit()">บันทึกการแก้ไข</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    let authState = { authenticated: false, isAdmin: false, requiredRoleId: '1583776509565599815' };
+    let cachedSongs = [];
+
+    function formatDuration(sec) {
+      const s = Number(sec) || 0;
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${m}:${String(r).padStart(2, '0')}`;
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    async function copyText(text) {
+      try { await navigator.clipboard.writeText(text); } catch {}
+    }
+
+    async function loadAuth() {
+      try {
+        const res = await fetch('/api/auth/me');
+        const data = await res.json();
+        authState = data;
+        const box = document.getElementById('authBox');
+        const retryBtn = document.getElementById('retrySharesBtn');
+
+        if (!data.authenticated) {
+          box.innerHTML = `<a class="btn discord" href="/auth/discord">🔐 เข้าสู่ระบบด้วย Discord (Admin)</a>`;
+          retryBtn.style.display = 'none';
+        } else {
+          const avatarUrl = data.user.avatar
+            ? `https://cdn.discordapp.com/avatars/${data.user.id}/${data.user.avatar}.png?size=64`
+            : 'https://cdn.discordapp.com/embed/avatars/0.png';
+          const roleBadge = data.isAdmin
+            ? `<span class="badge shared">Admin ✅</span>`
+            : `<span class="badge failed">ไม่มียศ ${escapeHtml(data.requiredRoleId)}</span>`;
+          box.innerHTML = `
+            <div class="user-pill">
+              <img src="${avatarUrl}" alt="avatar" />
+              <span>${escapeHtml(data.user.globalName || data.user.username)}</span>
+              ${roleBadge}
+            </div>
+            <button class="secondary" onclick="logoutDiscord()">ออกจากระบบ</button>
+          `;
+          retryBtn.style.display = data.isAdmin ? 'inline-flex' : 'none';
+        }
+      } catch {}
+    }
+
+    async function logoutDiscord() {
+      await fetch('/auth/logout', { method: 'POST' });
+      await loadAuth();
+      loadSongs();
+    }
+
+    async function loadConfig() {
+      try {
+        const res = await fetch('/api/config');
+        const data = await res.json();
+        if (data.ok) {
+          document.getElementById('statShareUser').textContent = '@' + data.shareUsername;
+          document.getElementById('apiEndpoint').textContent = data.robloxSongsEndpoint;
+        }
+      } catch {}
+    }
+
+    async function loadSongs() {
+      const q = document.getElementById('searchInput').value.trim();
+      const res = await fetch('/api/songs?q=' + encodeURIComponent(q));
+      const data = await res.json();
+      const tbody = document.getElementById('songRows');
+      cachedSongs = data.songs || [];
+      document.getElementById('statCount').textContent = data.count || 0;
+
+      if (cachedSongs.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="7" class="empty">ยังไม่มีเพลงในระบบ ใช้คำสั่ง /upload_music ใน Discord เพื่อเพิ่มเพลง</td></tr>';
+        return;
+      }
+
+      tbody.innerHTML = cachedSongs.map((song) => {
+        const assetId = escapeHtml(song.roblox_asset_id);
+        const statusClass = song.share_status === 'shared' ? 'shared' : (song.share_status === 'failed' ? 'failed' : 'pending');
+        const statusLabel = song.share_status === 'shared' ? 'แชร์แล้ว' : (song.share_status === 'failed' ? 'ไม่สำเร็จ' : 'รอดำเนินการ');
+        const adminActions = authState.isAdmin
+          ? `<div style="display:flex;gap:6px;">
+               <button class="edit-btn" onclick="openEditModal(${song.id})">✏️ แก้ไข</button>
+               <button class="danger" onclick="deleteSong(${song.id})">ลบ</button>
+             </div>`
+          : `<span style="color:var(--muted);font-size:0.8rem;">Admin เท่านั้น</span>`;
+
+        return `
+          <tr>
+            <td>${song.id}</td>
+            <td>
+              <strong>${escapeHtml(song.title)}</strong>
+              ${song.artist ? `<div style="color:var(--muted);font-size:0.82rem;">${escapeHtml(song.artist)}</div>` : ''}
+              <div style="font-size:0.78rem;"><a href="${escapeHtml(song.source_url)}" target="_blank" rel="noreferrer">เปิดลิงก์ต้นฉบับ</a></div>
+            </td>
+            <td>${formatDuration(song.duration_sec)}</td>
+            <td>
+              <code>${assetId}</code>
+              <button class="secondary" style="padding:4px 8px;font-size:0.75rem;margin-left:6px;" onclick="copyText('rbxassetid://${assetId}')">คัดลอก</button>
+            </td>
+            <td><span class="badge ${statusClass}">${statusLabel}</span></td>
+            <td style="color:var(--muted);font-size:0.85rem;">${escapeHtml(song.uploaded_by_discord_tag || '-')}</td>
+            <td>${adminActions}</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function openEditModal(id) {
+      const song = cachedSongs.find((s) => s.id === id);
+      if (!song) return;
+      document.getElementById('editSongId').value = song.id;
+      document.getElementById('editTitle').value = song.title || '';
+      document.getElementById('editArtist').value = song.artist || '';
+      document.getElementById('editAssetId').value = song.roblox_asset_id || '';
+      document.getElementById('editModal').classList.add('open');
+    }
+
+    function closeEditModal() {
+      document.getElementById('editModal').classList.remove('open');
+    }
+
+    async function saveSongEdit() {
+      const id = document.getElementById('editSongId').value;
+      const title = document.getElementById('editTitle').value.trim();
+      const artist = document.getElementById('editArtist').value.trim();
+      const roblox_asset_id = document.getElementById('editAssetId').value.trim();
+
+      const res = await fetch('/api/songs/' + id, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ title, artist, roblox_asset_id }),
+      });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        alert(data.error || 'แก้ไขไม่สำเร็จ');
+        return;
+      }
+      closeEditModal();
+      loadSongs();
+    }
+
+    async function deleteSong(id) {
+      if (!confirm('ต้องการลบเพลงนี้ออกจากรายการเว็บหรือไม่?')) return;
+      const res = await fetch('/api/songs/' + id, { method: 'DELETE' });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        alert(data.error || 'ลบไม่สำเร็จ');
+        return;
+      }
+      loadSongs();
+    }
+
+    async function retryShares() {
+      const res = await fetch('/api/songs/retry-shares', { method: 'POST' });
+      const data = await res.json();
+      if (!res.ok || !data.ok) {
+        alert(data.error || 'แชร์สิทธิ์ซ้ำไม่สำเร็จ');
+        return;
+      }
+      const okCount = (data.results || []).filter((r) => r.status === 'shared').length;
+      alert(`แชร์สิทธิ์ซ้ำทั้งหมด ${data.retried} เพลง (สำเร็จ ${okCount} เพลง)`);
+      loadSongs();
+    }
+
+    (async () => {
+      await Promise.all([loadAuth(), loadConfig()]);
+      await loadSongs();
+      setInterval(loadSongs, 15000);
+    })();
+  </script>
+</body>
+</html>
